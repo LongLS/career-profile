@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; connect-src https://ypcosbujyrgyrmjkrezf.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Đặt mật khẩu quản trị</title>
+<main>
+  <h1>Đặt mật khẩu quản trị</h1>
+  <p id="status" role="status">Đang kiểm tra liên kết…</p>
+  <form id="password-form" hidden>
+    <p><label>Mật khẩu mới <input id="password" type="password" minlength="12" autocomplete="new-password" required></label></p>
+    <p><label>Nhập lại mật khẩu <input id="confirm" type="password" minlength="12" autocomplete="new-password" required></label></p>
+    <button type="submit">Lưu mật khẩu</button>
+  </form>
+</main>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
+<script defer src="/supabase-config.js"></script>
+<script defer src="set-password.js"></script>
+</html>
