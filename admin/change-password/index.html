@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; connect-src https://ypcosbujyrgyrmjkrezf.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Đổi mật khẩu quản trị</title>
+<main>
+  <h1>Đổi mật khẩu quản trị</h1>
+  <p id="status" role="status">Nhập thông tin tài khoản và chọn mật khẩu mới có ít nhất 12 ký tự.</p>
+  <form id="change-password">
+    <p><label>Email <input id="email" type="email" autocomplete="username" required></label></p>
+    <p><label>Mật khẩu hiện tại <input id="current" type="password" autocomplete="current-password" required></label></p>
+    <p><label>Mật khẩu mới <input id="next" type="password" autocomplete="new-password" minlength="12" required></label></p>
+    <p><label>Nhập lại mật khẩu mới <input id="repeat" type="password" autocomplete="new-password" minlength="12" required></label></p>
+    <button type="submit" disabled>Lưu mật khẩu</button>
+  </form>
+</main>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
+<script defer src="/supabase-config.js"></script>
+<script defer src="change-password.js"></script>
+</html>
