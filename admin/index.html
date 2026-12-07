@@ -460,6 +460,10 @@
       min-height: 18px;
     }
 
+    .login-overlay[hidden], .login-card [hidden], #admin-panel[hidden] {
+      display: none !important;
+    }
+
     /* Logout button in header */
     .btn-logout {
       background: transparent;
@@ -484,21 +488,24 @@
     <div class="login-card">
       <h2>Admin Login</h2>
       <p class="login-sub">Đăng nhập để quản lý việc làm</p>
-      <form id="login-form" autocomplete="off">
-        <input type="text"     id="login-user" placeholder="Username" required autofocus />
-        <input type="password" id="login-pass" placeholder="Password" required />
-        <p class="login-error" id="login-error"></p>
-        <button type="submit" class="btn btn-primary">Đăng nhập</button>
+      <form id="admin-auth-login-form" method="post">
+        <label for="admin-auth-username">Email đăng nhập</label>
+        <input type="email" id="admin-auth-username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+        <label for="admin-auth-password">Mật khẩu</label>
+        <input type="password" id="admin-auth-password" autocomplete="current-password" required>
+        <button type="submit" class="btn btn-primary" disabled>Đăng nhập</button>
       </form>
+      <p class="login-error" id="admin-auth-status" role="status"></p>
     </div>
   </div>
 
+  <div id="admin-panel" hidden inert>
   <!-- Header -->
   <header class="admin-header">
     <h1>Quản lý việc làm</h1>
     <div>
       <a href="/" target="_blank">← Xem trang chính</a>
-      <button class="btn-logout" id="btn-logout" type="button">Đăng xuất</button>
+      <button class="btn-logout" id="admin-auth-signout" type="button">Đăng xuất</button>
     </div>
   </header>
 
@@ -718,52 +725,25 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
+  </div><!-- /admin-panel -->
+
   <!-- Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
   <script src="supabase-config.js"></script>
   <!-- SortableJS -->
-  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js" integrity="sha384-/jkFGhPVLS9HIUzX09xB5W3coE5q1X5NXZA/PuOAdOaRxUPczlZmKzYEq9QcJnW0" crossorigin="anonymous"></script>
   <!-- SheetJS (for Excel import/export) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 
+  <script src="/admin/admin-auth.js"></script>
   <script>
     /* ── Supabase init ── */
     const { createClient } = supabase;
-    const db = createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    /* ── Simple client-side auth (sessionStorage) ──
-       NOTE: client-only auth is not real security — anyone reading the
-       source can see the credentials. Use Supabase Auth or a server later. */
-    const ADMIN_USER = 'Admin';
-    const ADMIN_PASS = 'Nga@1234';
-    const AUTH_KEY   = 'admin_auth';
-
-    const loginOverlay = document.getElementById('login-overlay');
-    const loginForm    = document.getElementById('login-form');
-    const loginError   = document.getElementById('login-error');
-    const btnLogout    = document.getElementById('btn-logout');
-
-    function isAuthenticated() {
-      return sessionStorage.getItem(AUTH_KEY) === 'ok';
-    }
-    function showLogin()  { loginOverlay.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
-    function hideLogin()  { loginOverlay.style.display = 'none'; document.body.style.overflow = ''; }
-    function logout()     { sessionStorage.removeItem(AUTH_KEY); location.reload(); }
-
-    loginForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const u = document.getElementById('login-user').value.trim();
-      const p = document.getElementById('login-pass').value;
-      if (u === ADMIN_USER && p === ADMIN_PASS) {
-        sessionStorage.setItem(AUTH_KEY, 'ok');
-        loginError.textContent = '';
-        hideLogin();
-        bootAdmin();
-      } else {
-        loginError.textContent = 'Sai username hoặc mật khẩu';
-      }
+    const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, detectSessionInUrl: false },
     });
-    btnLogout.addEventListener('click', logout);
+    const loginOverlay = document.getElementById('login-overlay');
+    let adminSignal;
 
     /* ── Toast ── */
     function showToast(msg, type = 'success') {
@@ -775,6 +755,14 @@
 
     /* ── Render table ── */
     let sortableInstance = null;
+
+    const HTML_ENTITIES = {
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    };
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, character => HTML_ENTITIES[character]);
+    }
 
     function renderTable(docs) {
       const wrap = document.getElementById('table-wrap');
@@ -794,20 +782,20 @@
       const rows = docs.map((j, idx) => {
         const typeClass = j.type === 'Full-Time' ? 'badge-success' : 'badge-warning';
         return `
-          <tr data-id="${j.id}">
+          <tr data-id="${escapeHTML(j.id)}">
             <td class="drag-handle" title="Kéo để sắp xếp">${GRIP}</td>
             <td class="td-stt">${idx + 1}</td>
-            <td><strong>${j.title}</strong></td>
-            <td><span class="badge badge-outline">${j.level}</span></td>
-            <td><span class="badge ${typeClass}">${j.type}</span></td>
-            <td style="color:var(--gray-2)">${j.salary}</td>
-            <td>${j.company}</td>
-            <td style="color:var(--gray-2)">${j.location}</td>
+            <td><strong>${escapeHTML(j.title)}</strong></td>
+            <td><span class="badge badge-outline">${escapeHTML(j.level)}</span></td>
+            <td><span class="badge ${typeClass}">${escapeHTML(j.type)}</span></td>
+            <td style="color:var(--gray-2)">${escapeHTML(j.salary)}</td>
+            <td>${escapeHTML(j.company)}</td>
+            <td style="color:var(--gray-2)">${escapeHTML(j.location)}</td>
             <td class="td-views">${jobViewCounts.get(j.id) || 0}</td>
             <td>
               <div class="td-actions">
-                <button class="btn btn-secondary btn-sm" onclick="startEdit('${j.id}')">Sửa</button>
-                <button class="btn btn-danger btn-sm"    onclick="askDelete('${j.id}', '${j.title.replace(/'/g,"\\'")}')">Xoá</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-job-action="edit">Sửa</button>
+                <button type="button" class="btn btn-danger btn-sm" data-job-action="delete">Xoá</button>
               </div>
             </td>
           </tr>`;
@@ -833,7 +821,15 @@
         </table>`;
 
       if (sortableInstance) sortableInstance.destroy();
-      sortableInstance = Sortable.create(document.getElementById('jobs-tbody'), {
+      const tbody = document.getElementById('jobs-tbody');
+      docs.forEach((job, index) => {
+        const row = tbody.rows[index];
+        row.querySelector('[data-job-action="edit"]')
+          .addEventListener('click', () => startEdit(job.id));
+        row.querySelector('[data-job-action="delete"]')
+          .addEventListener('click', () => askDelete(job.id, job.title));
+      });
+      sortableInstance = Sortable.create(tbody, {
         handle: '.drag-handle',
         animation: 150,
         ghostClass: 'sortable-ghost',
@@ -856,7 +852,7 @@
       if (error) {
         console.error('[Supabase]', error);
         document.getElementById('table-wrap').innerHTML =
-          `<p class="state-msg" style="color:#e53935">Lỗi: ${error.message}</p>`;
+          `<p class="state-msg" style="color:#e53935">Lỗi: ${escapeHTML(error.message)}</p>`;
         return;
       }
       allDocs = data;
@@ -915,9 +911,10 @@
         tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;color:var(--gray-2)">Chưa có dữ liệu</td></tr>';
         return;
       }
-      tbody.innerHTML = sorted.map(([page, count]) =>
-        `<tr><td>${PAGE_LABELS[page] || page}</td><td>${count.toLocaleString('vi-VN')}</td></tr>`
-      ).join('');
+      tbody.innerHTML = sorted.map(([page, count]) => {
+        const label = Object.hasOwn(PAGE_LABELS, page) ? PAGE_LABELS[page] : page;
+        return `<tr><td>${escapeHTML(label)}</td><td>${count.toLocaleString('vi-VN')}</td></tr>`;
+      }).join('');
     }
 
     function renderJobRank() {
@@ -932,7 +929,7 @@
         return;
       }
       tbody.innerHTML = ranked.map(r =>
-        `<tr><td>${r.title}</td><td>${r.count.toLocaleString('vi-VN')}</td></tr>`
+        `<tr><td>${escapeHTML(r.title)}</td><td>${r.count.toLocaleString('vi-VN')}</td></tr>`
       ).join('');
     }
 
@@ -955,7 +952,7 @@
       const set = new Set(allDocs.map(d => d.location).filter(Boolean));
       ['Hanoi, Vietnam', 'Danang, Vietnam', 'Hochiminh, Vietnam'].forEach(d => set.add(d));
       const opts = [...set].sort((a, b) => a.localeCompare(b));
-      dl.innerHTML = opts.map(v => `<option value="${v.replace(/"/g, '&quot;')}">`).join('');
+      dl.replaceChildren(...opts.map(value => new Option('', value)));
     }
 
     /* ── Test connection ── */
@@ -965,31 +962,28 @@
         document.getElementById('table-wrap').innerHTML =
           `<p class="state-msg" style="color:#e53935">
             ❌ Lỗi kết nối Supabase<br>
-            <strong>${error.code}</strong>: ${error.message}
+            <strong>${escapeHTML(error.code)}</strong>: ${escapeHTML(error.message)}
           </p>`;
       } else {
         loadJobs();
       }
     }
 
-    /* ── Boot admin (only after login) ── */
-    let booted = false;
-    function bootAdmin() {
-      if (booted) return;
-      booted = true;
-      testConnection();
-      // Real-time
-      db.channel('admin-jobs')
+    function showAuthorizedAdmin({ signal }) {
+      adminSignal = signal;
+      loginOverlay.hidden = true;
+      loadJobs();
+      const jobChannel = db.channel('admin-jobs')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' },
-          () => { if (!isReordering) loadJobs(); })
+          () => { if (!signal.aborted && !isReordering) loadJobs(); })
         .subscribe();
-    }
 
-    if (isAuthenticated()) {
-      hideLogin();
-      bootAdmin();
-    } else {
-      showLogin();
+      signal.addEventListener('abort', () => {
+        loginOverlay.hidden = false;
+        document.getElementById('page-breakdown-body').replaceChildren();
+        document.getElementById('job-rank-body').replaceChildren();
+        void db.removeChannel(jobChannel);
+      }, { once: true });
     }
 
     /* ── Handle reorder ── */
@@ -1277,6 +1271,11 @@
         isReordering = false;
         showToast('Lỗi import: ' + err.message, 'error');
       }
+    });
+    setupAdminAuth({
+      db,
+      onAuthorized: showAuthorizedAdmin,
+      onLocked: () => location.reload(),
     });
   </script>
 </body>
